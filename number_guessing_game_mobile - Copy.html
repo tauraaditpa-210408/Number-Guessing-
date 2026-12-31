@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Number Guessing Challenge</title>
+<style>
+  :root { color-scheme: dark; --bg:#100d20; --panel:#1d1833; --purple:#a78bfa; --pink:#f0abfc; --muted:#c4bcd9; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:22px; font-family:Arial, sans-serif; color:#fff; background:radial-gradient(circle at 20% 10%,#35245f 0,transparent 35%),radial-gradient(circle at 85% 90%,#42204f 0,transparent 32%),var(--bg); }
+  .app { width:min(100%,560px); }
+  .card { background:rgba(29,24,51,.94); border:1px solid rgba(196,181,253,.25); border-radius:24px; padding:clamp(22px,5vw,38px); box-shadow:0 20px 70px #0008; text-align:center; }
+  .eyebrow { color:var(--pink); font-size:.78rem; font-weight:bold; letter-spacing:.18em; text-transform:uppercase; }
+  h1 { margin:12px 0; font-size:clamp(2rem,7vw,3rem); }
+  p { color:var(--muted); line-height:1.55; }
+  button, input { font:inherit; }
+  button { border:0; border-radius:12px; padding:13px 20px; cursor:pointer; font-weight:bold; color:#171128; background:linear-gradient(110deg,var(--purple),var(--pink)); transition:transform .15s,filter .15s; }
+  button:hover { transform:translateY(-2px); filter:brightness(1.08); }
+  button:disabled { opacity:.45; cursor:not-allowed; transform:none; }
+  .secondary { color:white; background:#3b315a; border:1px solid #726393; }
+  .hidden { display:none !important; }
+  .orb { width:82px; height:82px; margin:8px auto 18px; display:grid; place-items:center; border-radius:50%; background:linear-gradient(135deg,#8b5cf6,#e879f9); box-shadow:0 0 35px #a855f766; font-size:2rem; animation:float 2s ease-in-out infinite; }
+  @keyframes float { 50% { transform:translateY(-7px); } }
+  .count { font-size:clamp(4rem,18vw,6rem); font-weight:800; color:var(--pink); text-shadow:0 0 28px #d946ef88; margin:8px 0; animation:pulse .8s ease-in-out infinite alternate; }
+  @keyframes pulse { to { transform:scale(1.08); } }
+  .stats { display:grid; grid-template-columns:1fr; gap:8px; margin:20px 0; }
+  .stat { display:flex; align-items:center; justify-content:space-between; gap:14px; background:#130f25; border:1px solid #40365e; padding:12px 16px; border-radius:14px; }
+  .stat span { display:block; color:var(--muted); font-size:.8rem; margin:0; text-align:left; }
+  .stat strong { font-size:1.25rem; }
+  /* Compact animated timer with a glowing progress track. */
+  .timer-stat { display:block; padding:10px 16px 12px; text-align:left; }
+  .timer-top { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+  #timerValue { display:inline-block; font-family:Arial, sans-serif; font-size:1.18rem; font-weight:800; letter-spacing:.03em; font-variant-numeric:tabular-nums; color:#ddd6fe; text-shadow:0 0 9px #a78bfa66; }
+  #timerValue.tick { animation:timerTick .32s ease-out; }
+  .timer-track { height:6px; margin-top:9px; overflow:hidden; border-radius:99px; background:#34294d; }
+  .timer-fill { height:100%; width:100%; border-radius:inherit; background:linear-gradient(90deg,#a78bfa,#f0abfc,#c4b5fd); box-shadow:0 0 12px #c084fc99; transition:width .9s linear, background .25s ease; position:relative; overflow:hidden; }
+  .timer-fill::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,transparent,#ffffff99,transparent); transform:translateX(-100%); animation:timerShimmer 1.8s linear infinite; }
+  .timer-stat.urgent #timerValue { color:#fda4af; text-shadow:0 0 10px #fb7185aa; }
+  .timer-stat.urgent .timer-fill { background:linear-gradient(90deg,#fb7185,#f97316); box-shadow:0 0 12px #fb718599; }
+  @keyframes timerTick { 0% { transform:scale(.88); opacity:.65; } 70% { transform:scale(1.08); opacity:1; } 100% { transform:scale(1); } }
+  @keyframes timerShimmer { to { transform:translateX(100%); } }
+  .guessrow { display:flex; gap:10px; margin:16px 0; }
+  input { min-width:0; flex:1; border-radius:12px; border:1px solid #665786; background:#100d20; color:white; padding:13px; text-align:center; outline:none; }
+  input:focus { border-color:var(--pink); box-shadow:0 0 0 3px #d946ef22; }
+  .dots { display:flex; justify-content:center; gap:10px; margin:15px 0; }
+  .dot { width:13px; height:13px; border-radius:50%; background:#655a7d; }
+  .dot.used { background:#f0abfc; box-shadow:0 0 10px #e879f9; }
+  #message { min-height:46px; display:flex; align-items:center; justify-content:center; padding:10px 12px; margin:14px 0 10px; border:1px solid #55436f; border-radius:12px; background:#17112b; color:#f5d0fe; font-weight:bold; line-height:1.35; }
+  .resultScore { color:var(--pink); font-size:3.4rem; font-weight:800; margin:8px 0; }
+  .small { font-size:.82rem; }
+  /* Mobile layout: keep feedback close to the number field and above the on-screen keyboard. */
+  @media (max-width:600px), (max-height:700px) {
+    body { display:block; min-height:100dvh; padding:10px; }
+    .app { width:min(100%,560px); margin:0 auto; }
+    .card { padding:18px 16px; }
+    #game h1 { margin:8px 0; font-size:clamp(1.65rem,7vw,2.25rem); }
+    #game > p { margin:6px 0 10px; }
+    .stats { margin:10px 0; gap:7px; }
+    .stat { padding:9px 12px; }
+    .timer-stat { padding:9px 12px 10px; }
+    .dots { margin:9px 0; }
+    #message { min-height:44px; margin:10px 0 8px; font-size:.92rem; scroll-margin-top:12px; }
+    .guessrow { flex-direction:row; gap:8px; margin:8px 0 4px; }
+    .guessrow input { min-width:0; width:1%; height:46px; padding:10px 8px; }
+    .guessrow button { flex:0 0 auto; padding:12px 13px; white-space:nowrap; font-size:.88rem; }
+  }
+  @media (max-width:360px) {
+    .guessrow { flex-direction:column; }
+    .guessrow input, .guessrow button { width:100%; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <section class="card" id="welcome">
+    <div class="orb">✦</div>
+    <div class="eyebrow">Think fast · Guess smart</div>
+    <h1>Number Guessing<br>Challenge</h1>
+    <p>Find the secret number before time runs out. You have three guesses.</p>
+    <button id="startBtn">Start Game</button>
+  </section>
+
+  <section class="card hidden" id="processing" aria-live="polite">
+    <div class="orb">✦</div>
+    <div class="count" id="countdown">5</div>
+    <div class="eyebrow">Get ready</div>
+  </section>
+
+  <section class="card hidden" id="game">
+    <div class="eyebrow">Your challenge is live</div>
+    <h1>Guess the Number</h1>
+    <p>I'm thinking of a number from <strong>1 to 10</strong>.</p>
+    <div class="stats">
+      <div class="stat timer-stat" id="timerStat">
+        <div class="timer-top"><span>TIME LEFT</span><strong id="timerValue">20s</strong></div>
+        <div class="timer-track"><div class="timer-fill" id="timerProgress"></div></div>
+      </div>
+      <div class="stat"><span>GUESSES LEFT</span><strong id="guessesLeft">3</strong></div>
+    </div>
+    <div class="dots" aria-label="Three guesses available"><i class="dot" id="dot1"></i><i class="dot" id="dot2"></i><i class="dot" id="dot3"></i></div>
+    <div id="message" role="status" aria-live="polite">Make your first guess!</div>
+    <div class="guessrow">
+      <input id="guessInput" type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="10" placeholder="Enter 1–10" aria-label="Your guess">
+      <button id="guessBtn">Submit Guess</button>
+    </div>
+  </section>
+
+  <section class="card hidden" id="result" aria-live="polite">
+    <div class="orb" id="resultIcon">★</div>
+    <div class="eyebrow" id="resultEyebrow">Challenge complete</div>
+    <h1 id="resultTitle">Great effort!</h1>
+    <p id="resultText"></p>
+    <div class="resultScore" id="scoreValue">0</div>
+    <div class="eyebrow">GAME IQ POINTS</div>
+    <p class="small">This is a game score for fun, not a real IQ measurement.</p>
+    <button id="retryBtn">Play Again</button>
+  </section>
+</main>
+<script>
+  // Basic game variables
+  let secretNumber = 0;
+  let guessesUsed = 0;
+  let timeLeft = 20;
+  let timerId = null;
+  let processingId = null;
+  let gameFinished = false;
+
+  const welcome = document.getElementById('welcome');
+  const processing = document.getElementById('processing');
+  const game = document.getElementById('game');
+  const result = document.getElementById('result');
+  const guessInput = document.getElementById('guessInput');
+  const guessBtn = document.getElementById('guessBtn');
+
+  function showScreen(screen) {
+    welcome.classList.add('hidden');
+    processing.classList.add('hidden');
+    game.classList.add('hidden');
+    result.classList.add('hidden');
+    screen.classList.remove('hidden');
+  }
+
+  function startProcessing() {
+    clearInterval(timerId);
+    clearInterval(processingId);
+    showScreen(processing);
+    let seconds = 5;
+    document.getElementById('countdown').textContent = seconds;
+    processingId = setInterval(function () {
+      seconds--;
+      document.getElementById('countdown').textContent = seconds;
+      if (seconds <= 0) {
+        clearInterval(processingId);
+        startRound();
+      }
+    }, 1000);
+  }
+
+  function startRound() {
+    clearInterval(timerId);
+    clearInterval(processingId);
+    // Pick a new random number. If it matches the previous one, pick again.
+    const previousNumber = secretNumber;
+    do {
+      secretNumber = Math.floor(Math.random() * 10) + 1;
+    } while (secretNumber === previousNumber);
+
+    guessesUsed = 0;
+    timeLeft = 20;
+    gameFinished = false;
+    guessInput.value = '';
+    guessInput.disabled = false;
+    guessBtn.disabled = false;
+    document.getElementById('guessesLeft').textContent = '3';
+    document.getElementById('timerValue').textContent = '20s';
+    document.getElementById('timerValue').classList.remove('tick');
+    document.getElementById('timerStat').classList.remove('urgent');
+    document.getElementById('timerProgress').style.width = '100%';
+    document.getElementById('message').textContent = 'Make your first guess!';
+    updateDots();
+    showScreen(game);
+    // Avoid opening the phone keyboard automatically; desktop users can type immediately.
+    if (window.matchMedia('(pointer: fine)').matches) guessInput.focus();
+    timerId = setInterval(function () {
+      timeLeft--;
+      const timerValue = document.getElementById('timerValue');
+      timerValue.textContent = timeLeft + 's';
+      timerValue.classList.remove('tick');
+      void timerValue.offsetWidth; // Restart the small tick animation each second.
+      timerValue.classList.add('tick');
+      document.getElementById('timerProgress').style.width = (timeLeft / 20 * 100) + '%';
+      if (timeLeft <= 5) document.getElementById('timerStat').classList.add('urgent');
+      if (timeLeft <= 0) endGame(false, 'Time is up!');
+    }, 1000);
+  }
+
+  function updateDots() {
+    document.getElementById('guessesLeft').textContent = 3 - guessesUsed;
+    for (let i = 1; i <= 3; i++) {
+      document.getElementById('dot' + i).classList.toggle('used', i <= guessesUsed);
+    }
+  }
+
+  function checkGuess() {
+    if (gameFinished) return;
+    const guess = Number(guessInput.value);
+    if (!Number.isInteger(guess) || guess < 1 || guess > 10) {
+      const message = document.getElementById('message');
+      message.textContent = 'Please enter a whole number from 1 to 10.';
+      message.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
+    guessesUsed++;
+    updateDots();
+    if (guess === secretNumber) {
+      endGame(true, 'Correct! You found the secret number.');
+    } else if (guessesUsed >= 3) {
+      endGame(false, 'No guesses left!');
+    } else {
+      const message = document.getElementById('message');
+      message.textContent = guess < secretNumber ? 'Too low — try a higher number!' : 'Too high — try a lower number!';
+      guessInput.value = '';
+      // Keep the feedback visible above the input when the mobile keyboard is open.
+      message.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      guessInput.focus();
+    }
+  }
+
+  function endGame(won, message) {
+    if (gameFinished) return;
+    gameFinished = true;
+    clearInterval(timerId);
+    guessInput.disabled = true;
+    guessBtn.disabled = true;
+    const points = won ? Math.max(105, 150 - (guessesUsed - 1) * 15 + Math.floor(timeLeft / 4)) : (timeLeft === 0 ? 60 : 70);
+    document.getElementById('resultIcon').textContent = won ? '🏆' : '✦';
+    document.getElementById('resultEyebrow').textContent = won ? 'Challenge solved' : 'Challenge complete';
+    document.getElementById('resultTitle').textContent = won ? 'Excellent work!' : 'Good try!';
+    document.getElementById('resultText').textContent = message + ' The secret number was ' + secretNumber + '.';
+    document.getElementById('scoreValue').textContent = points;
+    showScreen(result);
+  }
+
+  document.getElementById('startBtn').addEventListener('click', startProcessing);
+  // Play Again starts the next round immediately; the 5-second intro is shown only once.
+  document.getElementById('retryBtn').addEventListener('click', startRound);
+  guessBtn.addEventListener('click', checkGuess);
+  guessInput.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') checkGuess();
+  });
+</script>
+</body>
+</html>
